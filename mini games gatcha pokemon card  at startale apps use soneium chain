@@ -1,0 +1,70 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+contract PokemonGacha is ERC721, Ownable {
+
+    uint256 public nextCardId = 1;
+    uint256 public packPrice = 0.001 ether;
+
+    mapping(uint256 => string) public cardRarity;
+
+    event CardOpened(
+        address indexed player,
+        uint256 cardId,
+        string rarity
+    );
+
+    constructor()
+        ERC721("Soneium Pokemon Gacha", "SPG")
+        Ownable(msg.sender)
+    {}
+
+    function openPack() external payable {
+        require(msg.value >= packPrice, "Insufficient ETH");
+
+        uint256 random = uint256(
+            keccak256(
+                abi.encodePacked(
+                    block.timestamp,
+                    block.prevrandao,
+                    msg.sender,
+                    nextCardId
+                )
+            )
+        ) % 100;
+
+        string memory rarity;
+
+        if (random < 5) {
+            rarity = "Legendary";
+        } else if (random < 20) {
+            rarity = "Epic";
+        } else if (random < 50) {
+            rarity = "Rare";
+        } else {
+            rarity = "Common";
+        }
+
+        uint256 cardId = nextCardId++;
+
+        cardRarity[cardId] = rarity;
+
+        _safeMint(msg.sender, cardId);
+
+        emit CardOpened(msg.sender, cardId, rarity);
+    }
+
+    function withdraw() external onlyOwner {
+        payable(owner()).transfer(address(this).balance);
+    }
+
+    function setPackPrice(uint256 price)
+        external onlyOwner
+    {
+        packPrice = price;
+    }
+}
